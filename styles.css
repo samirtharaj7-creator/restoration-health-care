@@ -400,6 +400,7 @@ a.card:hover { transform: translateY(-4px); box-shadow: 0 22px 44px -26px rgba(3
 .video-list a:hover i { background: var(--olive); color: #fff; }
 
 .soon { text-align: center; max-width: 720px; margin: 0 auto; }
+.blank-page { min-height: 42vh; }
 .soon .eyebrow { justify-content: center; }
 .soon .eyebrow::before { display: none; }
 .soon-mark { display: grid; place-items: center; width: 88px; height: 88px; margin: 0 auto 30px; border-radius: 50%; background: var(--sage); }
