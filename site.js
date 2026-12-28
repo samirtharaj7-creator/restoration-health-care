@@ -82,7 +82,9 @@ const FORMS = {
   join: { title: 'Join free', text: 'Get our free webinars, classes, and resources. It takes less than a minute.', height: 390, thanks: "Welcome! We'll email you about our upcoming free webinars and classes." },
   consult: { title: 'Book a free consultation', text: "Tell us how to reach you, and we'll contact you to set a time.", height: 600, thanks: "Thank you. We have your request, and we'll contact you to set a time." },
   member: { title: 'Ask about membership', text: "Tell us how to reach you, and we'll answer your questions.", height: 600, thanks: "Thank you. We have your question, and we'll contact you soon.", query: { help_with: "I'd like to know more about the Longevity Membership." } },
+  privacy: { title: 'Privacy request', text: 'Tell us what you would like us to do: show, correct, or delete your details, or stop contacting you.', height: 600, thanks: "Thank you. We have your request, and we'll contact you about it.", query: { help_with: 'Privacy request: ' } },
 };
+const PRIVACY_URL = new URL('privacy.html', document.currentScript.src).href;
 const formDialogs = {};
 
 function buildFormDialog(key, link) {
@@ -109,6 +111,7 @@ function buildFormDialog(key, link) {
   frame.addEventListener('load', () => dialog.querySelector('.form-loading')?.remove(), { once: true });
   frame.src = link.href + (query ? '?' + new URLSearchParams(query).toString().replace(/\+/g, '%20') : '');
   dialog.firstElementChild.append(frame);
+  if (key !== 'privacy') frame.insertAdjacentHTML('afterend', `<p class="form-note">See how we handle your details in our <a href="${PRIVACY_URL}" target="_blank">privacy policy</a>.</p>`);
   // The embed shrinks a hidden form to nothing, so remember its height for the next opening
   let openHeight = frame.style.height;
   dialog.addEventListener('close', () => { if (parseInt(frame.style.height) > 100) openHeight = frame.style.height; });
