@@ -76,19 +76,84 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
   });
 }
 
-// Interest form (preview only)
-document.querySelector('.interest-form')?.addEventListener('submit', e => {
-  e.preventDefault();
-  const n = e.target.querySelectorAll('input:checked').length;
-  e.target.querySelector('.form-feedback').textContent = n
-    ? `Thank you! You chose ${n} topic${n === 1 ? '' : 's'}. (Preview only: nothing was sent.)`
-    : 'Choose at least one topic first.';
-});
+// Signup forms: any link with data-form opens its form right where the visitor is.
+// Without JavaScript the link goes to the form's own page.
+const FORMS = {
+  join: { title: 'Join free', text: 'Get our free webinars, classes, and resources. It takes less than a minute.', height: 390, thanks: "Welcome! We'll email you about our upcoming free webinars and classes." },
+  consult: { title: 'Book a free consultation', text: "Tell us how to reach you, and we'll contact you to set a time.", height: 600, thanks: "Thank you. We have your request, and we'll contact you to set a time." },
+  member: { title: 'Ask about membership', text: "Tell us how to reach you, and we'll answer your questions.", height: 600, thanks: "Thank you. We have your question, and we'll contact you soon.", query: { help_with: "I'd like to know more about the Longevity Membership." } },
+};
+const formDialogs = {};
 
-// Preview dialog for actions that aren't wired up yet
-const dialog = document.getElementById('preview-dialog');
-document.querySelectorAll('[data-preview]').forEach(btn => btn.addEventListener('click', () => {
-  if (!dialog) return;
-  dialog.querySelector('.dialog-title').textContent = btn.dataset.preview;
-  dialog.showModal();
+function buildFormDialog(key, link) {
+  const { title, text, height, query } = FORMS[key];
+  const id = link.href.split('/').pop();
+  const dialog = document.createElement('dialog');
+  dialog.className = 'form-dialog';
+  dialog.setAttribute('aria-labelledby', `form-title-${key}`);
+  dialog.innerHTML = `
+    <div class="form-dialog-body">
+      <button type="button" class="form-dialog-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <h2 id="form-title-${key}">${title}</h2>
+      <p>${text}</p>
+      <p class="form-loading" role="status">Loading the form…</p>
+    </div>`;
+  const frame = document.createElement('iframe');
+  frame.id = `inline-${id}-${key}`;
+  frame.title = `${title} form`;
+  frame.style.height = `${height}px`;
+  frame.style.minHeight = `${height}px`;
+  frame.dataset.thanks = FORMS[key].thanks;
+  Object.entries({ layout: "{'id':'INLINE'}", triggerType: 'alwaysShow', activationType: 'alwaysActivated', deactivationType: 'neverDeactivate', formName: title, height, layoutIframeId: frame.id, formId: id })
+    .forEach(([name, value]) => { frame.dataset[name] = value; });
+  frame.addEventListener('load', () => dialog.querySelector('.form-loading')?.remove(), { once: true });
+  frame.src = link.href + (query ? '?' + new URLSearchParams(query).toString().replace(/\+/g, '%20') : '');
+  dialog.firstElementChild.append(frame);
+  // The embed shrinks a hidden form to nothing, so remember its height for the next opening
+  let openHeight = frame.style.height;
+  dialog.addEventListener('close', () => { if (parseInt(frame.style.height) > 100) openHeight = frame.style.height; });
+  dialog.restoreHeight = () => { frame.style.height = openHeight; };
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog || e.target.closest('.form-dialog-close')) dialog.close();
+  });
+  // Once a form is sent, the next opening starts with a fresh one
+  dialog.addEventListener('close', () => {
+    if (!dialog.querySelector('.is-sent')) return;
+    dialog.remove();
+    delete formDialogs[key];
+  });
+  document.body.append(dialog);
+  if (!document.querySelector('script[src*="form_embed.js"]')) {
+    const script = document.createElement('script');
+    script.src = 'https://link.msgsndr.com/js/form_embed.js';
+    document.body.append(script);
+  }
+  return dialog;
+}
+
+document.querySelectorAll('[data-form]').forEach(link => link.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || !window.HTMLDialogElement) return;
+  e.preventDefault();
+  const key = link.dataset.form;
+  formDialogs[key] ??= buildFormDialog(key, link);
+  formDialogs[key].restoreHeight();
+  formDialogs[key].showModal();
 }));
+
+// The form tells the page once an entry is saved. Its frame would stay as tall as
+// the empty form, so put a short thank-you in its place.
+addEventListener('message', e => {
+  if (e.origin !== 'https://api.leadconnectorhq.com' || !Array.isArray(e.data)) return;
+  if (e.data[0] !== 'set-sticky-contacts' || e.data[1] !== '_ud') return;
+  const frame = [...document.querySelectorAll('iframe[data-thanks]')].find(f => f.contentWindow === e.source);
+  const box = frame?.closest('.interest-form, .form-dialog-body');
+  if (!box || box.classList.contains('is-sent')) return;
+  const thanks = document.createElement('p');
+  thanks.className = 'form-thanks';
+  thanks.tabIndex = -1;
+  thanks.textContent = frame.dataset.thanks;
+  box.append(thanks);
+  box.classList.add('is-sent');
+  thanks.focus({ preventScroll: true });
+  if (!box.closest('dialog')) box.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+});
